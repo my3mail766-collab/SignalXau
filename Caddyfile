@@ -1,0 +1,4 @@
+# Ganti dengan domain atau subdomain kamu (harus sudah mengarah ke IP publik VPS)
+sinyal.domainkamu.com {
+    reverse_proxy 127.0.0.1:8000
+}

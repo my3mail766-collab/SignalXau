@@ -1,0 +1,53 @@
+{
+  "ema": [
+    {
+      "period": 9,
+      "on": true,
+      "color": "#6366f1"
+    },
+    {
+      "period": 21,
+      "on": true,
+      "color": "#f59e0b"
+    },
+    {
+      "period": 50,
+      "on": false,
+      "color": "#9ca3af"
+    },
+    {
+      "period": 100,
+      "on": false,
+      "color": "#06b6d4"
+    },
+    {
+      "period": 200,
+      "on": false,
+      "color": "#ec4899"
+    }
+  ],
+  "pivot": {
+    "mode": "daily",
+    "levels": [
+      "P",
+      "R1",
+      "R2",
+      "R3",
+      "S1",
+      "S2",
+      "S3"
+    ],
+    "weekend_next": false
+  },
+  "show": {
+    "snr": true,
+    "snd": true,
+    "pattern": true,
+    "breakout": true,
+    "chartpat": true
+  },
+  "tf": "M1",
+  "fund": {
+    "risk_off": true
+  }
+}

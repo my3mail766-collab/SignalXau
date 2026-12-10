@@ -44,7 +44,7 @@ button{font:inherit;font-size:12px;font-weight:700;color:var(--ink);background:v
 button:hover{transform:translateY(-1px)}button:active{transform:translateY(2px);box-shadow:0 0 0 var(--line)}
 button.on{background:var(--ink);color:var(--card)}.sm{padding:3px 9px;font-size:11px}
 .tfs{display:flex;gap:6px;margin-top:12px}.tfs button.on{background:var(--ink);color:var(--card)}
-.chartbox{position:relative;height:400px}#lw{position:absolute;inset:0}#zones{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.chartbox{position:relative;height:400px}#lw{position:absolute;inset:0;pointer-events:none;touch-action:pan-y}#zones{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .zn{position:absolute;border:1px solid;font-size:10px;font-weight:700;padding:1px 5px}
 .zn.demand{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.55);color:var(--up)}.zn.supply{background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.55);color:var(--down)}
 .row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}.nm{min-width:44px;color:var(--mut)}
@@ -62,6 +62,11 @@ button.on{background:var(--ink);color:var(--card)}.sm{padding:3px 9px;font-size:
 [hidden]{display:none!important}details summary{cursor:pointer;font-weight:700;font-size:14px}details p{font-size:13px;color:var(--mut);line-height:1.6;margin-top:8px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .sigtime{margin-top:10px;font-size:13px;font-weight:700}.sigtime:empty{display:none}
+.chartbox{touch-action:pan-y}.zoom{position:absolute;top:8px;left:8px;z-index:5;display:flex;flex-direction:column;gap:8px}
+.zoom button{width:44px;height:44px;font-size:22px;line-height:1;padding:0;border-radius:12px}
+.fbias{margin-top:12px;display:grid;gap:4px}.fbias b{font-size:22px;font-weight:800}.fbias span{font-size:12px;color:var(--mut)}
+.fl li{grid-template-columns:48px 76px 1fr;align-items:start}.fl small{color:var(--mut);font-size:12px;line-height:1.5}
+.pd{font-size:12px;color:var(--mut);line-height:1.6;margin-top:10px}.pd b{color:var(--ink)}
 .note{font-size:11px;color:var(--mut);line-height:1.5;text-align:center;padding:0 8px}
 </style>
 </head>
@@ -81,19 +86,29 @@ button.on{background:var(--ink);color:var(--card)}.sm{padding:3px 9px;font-size:
     <div><p class="lab">SINYAL SAAT INI</p><span class="sig" id="sig"><span class="sig__in WAIT">WAIT</span></span></div>
     <button id="pause" type="button">Jeda</button>
   </div>
-  <div class="tfs" id="tfs"><button type="button" data-tf="M1">M1</button><button type="button" data-tf="M5">M5</button><button type="button" data-tf="M15">M15</button><button type="button" data-tf="M30">M30</button><button type="button" data-tf="H1">H1</button><button type="button" data-tf="H4">H4</button><button type="button" data-tf="D1">D1</button></div>
+  <div class="tfs" id="tfs"><button type="button" data-tf="M1">M1</button><button type="button" data-tf="M5">M5</button><button type="button" data-tf="M15">M15</button><button type="button" data-tf="M30">M30</button><button type="button" data-tf="H1">H1</button><button type="button" data-tf="H4">H4</button><button type="button" data-tf="D1">D1</button><button type="button" id="fundBtn">Fundamental</button></div>
   <div class="meter"><i id="bar"></i></div>
   <p class="sigtime" id="sigtime"></p>
   <p class="failchip" id="fail" hidden></p>
   <div class="why"><span id="w1"></span><span id="w2"></span><span id="w3"></span><span id="w4"></span></div>
 </section>
 
+<section class="card" id="fund" hidden>
+  <p class="lab">FUNDAMENTAL EMAS · ANALISIS PROBABILITAS, BUKAN KEPASTIAN</p>
+  <div class="row"><span class="nm">Tanggal</span><input class="num" style="width:auto" type="date" id="fdate"><span class="nm" style="margin-left:12px">Risk-off</span><label class="tg"><input type="checkbox" id="roff"><i></i></label></div>
+  <div id="fbias" class="fbias"></div>
+  <ul id="fl" class="bo fl"></ul>
+  <p class="note" style="text-align:left">Sumber data: Narwhal API (narwhalapi.com, butuh API key di file apikey.txt). Angka tidak pernah diisi sendiri; bila belum ada tampil "belum tersedia". Forecast bisa kosong di paket tertentu. Nyalakan Risk-off secara manual saat ada berita geopolitik besar (emas bisa naik bersama USD).</p>
+</section>
+
 <section class="card"><p class="lab">SINYAL PER TIMEFRAME</p><ul id="mtf" class="bo"></ul></section>
 
 <section class="card">
-  <div class="chartbox"><div id="lw"></div><div id="zones"></div></div>
+  <div class="chartbox"><div id="lw"></div><div id="zones"></div><div class="zoom"><button id="zi" type="button" aria-label="Perbesar">+</button><button id="zo" type="button" aria-label="Perkecil">&minus;</button></div></div>
   <div class="leg" id="leg"></div>
 </section>
+
+<section class="card"><p class="lab">POLA TREN PER TIMEFRAME</p><ul id="cpl" class="bo"></ul><div id="cpd"></div></section>
 
 <section class="card"><p class="lab">BREAKOUT PER TIMEFRAME</p><ul id="bo" class="bo"></ul></section>
 
@@ -131,7 +146,7 @@ button.on{background:var(--ink);color:var(--card)}.sm{padding:3px 9px;font-size:
 const R=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $=s=>document.querySelector(s);
 const TFSEC={M1:60,M5:300,M15:900,M30:1800,H1:3600,H4:14400,D1:86400},ROLL=.42,EXPIRE=6;
-const CODE={"Morning Star":"MS","Evening Star":"ES","Bullish Engulfing":"BuE","Bearish Engulfing":"BeE","Hammer":"H","Shooting Star":"SS","Doji":"D"};
+const CODE={"Morning Star":"MS","Evening Star":"ES","Bullish Engulfing":"BuE","Bearish Engulfing":"BeE","Hammer":"H","Shooting Star":"SS","Doji":"D","Bullish Harami":"BuH","Bearish Harami":"BeH","Harami Cross":"HC"};
 let tf="M5",cd=[],cl=[],pats=[],cur=0,since=0,sigNow="WAIT",open=0,first=true,info={},lastT=0,left=0,ok=false,seenT=0;
 const symbol=new URLSearchParams(location.search).get("symbol")||"";
 function ema(a,n){const k=2/(n+1);let e=a[0];const o=[e];for(let i=1;i<a.length;i++){e=a[i]*k+e*(1-k);o.push(e)}return o}
@@ -183,6 +198,8 @@ function patterns(cd){
     else if(q[4]>q[1]&&qb>=a&&pbd<=qb*.4&&c<o&&c<(q[1]+q[4])/2&&up2){name="Evening Star";dir=-1}
     else if(p[4]<p[1]&&c>o&&o<=p[4]&&c>=p[1]&&bd>pbd&&dn){name="Bullish Engulfing";dir=1}
     else if(p[4]>p[1]&&c<o&&o>=p[4]&&c<=p[1]&&bd>pbd&&upT){name="Bearish Engulfing";dir=-1}
+    else if(p[4]<p[1]&&body(i-1)>=a&&Math.max(o,c)<=p[1]&&Math.min(o,c)>=p[4]&&bd<body(i-1)*.6&&dn&&hOK(i,1,cd,n,c,a)){name=bd<=rg*.1?"Harami Cross":"Bullish Harami";dir=1} // [REVISI 2] candle ke-2 di dalam body candle ke-1
+    else if(p[4]>p[1]&&body(i-1)>=a&&Math.max(o,c)<=p[4]&&Math.min(o,c)>=p[1]&&bd<body(i-1)*.6&&upT&&hOK(i,-1,cd,n,c,a)){name=bd<=rg*.1?"Harami Cross":"Bearish Harami";dir=-1}
     else if(bd>0&&lo>=2*bd&&up<=bd*.5&&dn){name="Hammer";dir=1}
     else if(bd>0&&up>=2*bd&&lo<=bd*.5&&upT){name="Shooting Star";dir=-1}
     else if(rg>0&&bd<=rg*.1&&rg>=ar*.6){name="Doji";dir=0}
@@ -258,7 +275,7 @@ function buildPanels(){
   const E=CFG.ema,S=CFG.show,pv=CFG.pivot;
   const tg=(a,on)=>'<label class="tg"><input type="checkbox" '+a+(on?" checked":"")+"><i></i></label>";
   $("#emaList").innerHTML=E.map((e,i)=>'<div class="row">'+tg('data-e="'+i+'"',e.on)+'<span class="nm">EMA</span><input class="num" type="number" min="2" max="1000" data-p="'+i+'" value="'+e.period+'"><input class="clr" type="color" data-c="'+i+'" value="'+e.color+'"><button class="sm" data-d="'+i+'" type="button">Hapus</button></div>').join("");
-  $("#layers").innerHTML=[["snr","SNR"],["snd","SND"],["pattern","Pola candle"],["breakout","Breakout"]].map(([k,n])=>'<div class="row">'+tg('data-s="'+k+'"',S[k])+'<span class="nm">'+n+"</span></div>").join("");
+  $("#layers").innerHTML=[["snr","SNR"],["snd","SND"],["pattern","Pola candle"],["breakout","Breakout"],["chartpat","Pola tren"]].map(([k,n])=>'<div class="row">'+tg('data-s="'+k+'"',S[k])+'<span class="nm">'+n+"</span></div>").join("");
   $("#pvm").value=pv.mode;
   $("#pvl").innerHTML=["R3","R2","R1","P","S1","S2","S3"].map(n=>'<button type="button" class="sm'+(pv.levels.includes(n)?" on":"")+'" data-l="'+n+'">'+n+"</button>").join("");
   leg();
@@ -266,7 +283,7 @@ function buildPanels(){
 function applyCfg(rebuild){
   saveCFG();rebuild?buildPanels():leg();dirty=true;
   if(cd.length){evalClose();render(0,false,false)}
-  drawLevels();drawZones();setMarks();
+  drawLevels();drawZones();setMarks();drawPats();
 }
 $("#set").addEventListener("change",e=>{const t=e.target,d=t.dataset;
   if(d.e!==undefined)CFG.ema[d.e].on=t.checked;
@@ -330,7 +347,7 @@ async function loadAN(){
     const d=await r.json();if(d.error)return;
     AN=d;MT={};if(d.candles)TFL.forEach(k=>{const ck=d.candles[k];if(!ck||ck.length<60)return;const R=replay(ck,k),f=failOf(R.rec,ck.length,k,ck);MT[k]={sig:f?"WAIT":R.sig,at:f?0:R.at,rec:R.rec,fail:!!f}});
     if(info.rec&&!info.fail){const f=failOf(info.rec,cd.length);if(f){info.fail=f;sigNow="WAIT";since=0;sigAt=0;rollWord($("#sig"),"WAIT")}}
-    showFail();mtfPanel();boPanel();drawLevels();drawZones();setMarks();
+    showFail();mtfPanel();boPanel();drawLevels();drawZones();setMarks();patPanel();drawPats();
   }catch(e){}
 }
 
@@ -367,6 +384,8 @@ function setMarks(){
   const b=AN&&AN.breakout&&AN.breakout[tf];
   if(CFG.show.breakout&&b&&b.t){const ok=b.status==="Breakout Valid",fk=b.status==="Fake Breakout";
     m.push({time:b.t,position:b.dir==="naik"?"aboveBar":"belowBar",color:ok?"#10b981":fk?"#ef4444":"#f59e0b",shape:"square",text:ok?"BO OK":fk?"FAKE":"BO ?"})}
+  if(CFG.show.chartpat)((AN&&AN.patterns&&AN.patterns[tf])||[]).forEach(p=>{const q=p.points.at(-1);
+    m.push({time:q[0],position:p.dir==="bullish"?"belowBar":"aboveBar",color:p.status==="Gagal"?"#9ca3af":p.dir==="bullish"?"#10b981":p.dir==="bearish"?"#ef4444":"#f59e0b",shape:"circle",text:p.code+(p.status==="Terkonfirmasi"?" OK":p.status==="Gagal"?" X":"")})});
   m.sort((x,y)=>x.time-y.time);candleS.setMarkers(m);
 }
 // [REVISI 2] chart real-time (TradingView Lightweight Charts): candle live, bid/ask, EMA
@@ -374,10 +393,10 @@ function chart(){
   if(!window.LightweightCharts){$("#lw").textContent="Library chart gagal dimuat (butuh internet).";return}
   if(!LW){
     const cs=getComputedStyle(document.documentElement),col=n=>cs.getPropertyValue(n).trim();
-    LW=LightweightCharts.createChart($("#lw"),{autoSize:true,layout:{background:{color:"transparent"},textColor:col("--mut")},grid:{vertLines:{color:col("--line")},horzLines:{color:col("--line")}},rightPriceScale:{borderColor:col("--line")},timeScale:{borderColor:col("--line"),timeVisible:true,secondsVisible:false}});
+    LW=LightweightCharts.createChart($("#lw"),{autoSize:true,handleScroll:false,handleScale:false,kineticScroll:{touch:false,mouse:false},layout:{background:{color:"transparent"},textColor:col("--mut")},grid:{vertLines:{color:col("--line")},horzLines:{color:col("--line")}},rightPriceScale:{borderColor:col("--line")},timeScale:{borderColor:col("--line"),timeVisible:true,secondsVisible:false}});
     candleS=LW.addCandlestickSeries({upColor:col("--up"),downColor:col("--down"),wickUpColor:col("--up"),wickDownColor:col("--down"),borderVisible:false});
     LW.timeScale().subscribeVisibleLogicalRangeChange(drawZones);
-    new ResizeObserver(drawZones).observe($("#lw"));
+    new ResizeObserver(()=>{center(lastL);drawZones()}).observe($("#lw"));
   }
   const all=cd.concat([live]),mk=k=>({time:k[0],open:k[1],high:k[2],low:k[3],close:k[4]}),a=all.map(k=>k[4]);
   if(dirty){
@@ -387,8 +406,8 @@ function chart(){
       const s=LW.addLineSeries({color:e.color,lineWidth:2,priceLineVisible:false,lastValueVisible:false});
       s._p=e.period;s.setData(ema(a,e.period).map((v,i)=>({time:all[i][0],value:v})).slice(e.period));emaS.push(s);
     });
-    LW.timeScale().setVisibleLogicalRange({from:all.length-90,to:all.length+8});
-    dirty=false;setMarks();drawLevels();
+    lastL=all.length;center(lastL);
+    dirty=false;setMarks();drawLevels();drawPats();
   }else{
     candleS.update(mk(live));
     emaS.forEach(s=>s.update({time:live[0],value:ema(a,s._p).at(-1)}));
@@ -405,6 +424,64 @@ function sigTime(){
   const s=Math.max(0,srvNow-sigAt);
   el.className="sigtime "+sigNow;
   el.textContent="Sinyal "+sigNow+" dikirim "+hhmm(sigAt)+" (waktu server MT5) · "+ago(s)+" · "+Math.floor(s/TFSEC[tf])+" candle "+tf+" berlalu";
+}
+// [REVISI 0] chart tidak bisa disentuh; zoom +/- dan candle terkini selalu di tengah
+let vis=70,lastL=0;
+function center(L){if(!LW||!L)return;const h=vis/2;LW.timeScale().setVisibleLogicalRange({from:L-1-h,to:L-1+h});drawZones()}
+$("#zi").addEventListener("click",()=>{vis=Math.max(20,Math.round(vis*.75));center(lastL)});
+$("#zo").addEventListener("click",()=>{vis=Math.min(250,Math.round(vis*1.33));center(lastL)});
+
+// [REVISI 2] Harami: konteks tren + konfirmasi candle berikutnya atau dekat level SNR/pivot
+function nearLv(p,tol){
+  if(!AN)return false;const L=[];(AN.snr||[]).forEach(s=>L.push(s.price));
+  ["daily","weekly"].forEach(k=>{const v=AN.pivot&&AN.pivot[k];if(v)["P","R1","R2","R3","S1","S2","S3"].forEach(n=>L.push(v[n]))});
+  return L.some(x=>Math.abs(x-p)<=tol);
+}
+const hOK=(i,d,cd,n,c,a)=>(i<n-1&&(d>0?cd[i+1][4]>c:cd[i+1][4]<c))||nearLv(c,a);
+
+// [REVISI 2] pola tren: gambar di chart + panel per timeframe
+let patS=[];
+function drawPats(){
+  patS.forEach(s=>LW.removeSeries(s));patS=[];
+  if(!LW||!AN||!CFG||!CFG.show.chartpat)return;
+  ((AN.patterns&&AN.patterns[tf])||[]).forEach(p=>{
+    const col=p.status==="Gagal"?"#9ca3af":p.dir==="bullish"?"#10b981":p.dir==="bearish"?"#ef4444":"#f59e0b";
+    const add=(pts,w,st)=>{const s=LW.addLineSeries({color:col,lineWidth:w,lineStyle:st,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});s.setData(pts.map(x=>({time:x[0],value:x[1]})));patS.push(s)};
+    add(p.points,2,p.status==="Gagal"?2:0);(p.lines||[]).forEach(l=>add(l,1,1));
+  });
+}
+function patPanel(){
+  if(!AN||!AN.patterns)return;
+  $("#cpl").innerHTML=TFL.map(k=>{
+    const p=(AN.patterns[k]||[])[0];
+    if(!p)return'<li><b>'+k+'</b><em class="chip NONE">—</em><span>Belum ada pola tren</span></li>';
+    const c=p.status==="Terkonfirmasi"?(p.dir==="bearish"?"SELL":"BUY"):p.status==="Gagal"?"NONE":"WAIT";
+    return'<li class="'+(k===tf?"cur":"")+'"><b>'+k+'</b><em class="chip '+c+'">'+p.status+"</em><span>"+p.name+" · "+p.dir+" · "+(p.level?"level "+fmt(p.level):p.range?"range "+fmt(p.range[0])+"–"+fmt(p.range[1]):"")+(p.target?" · target "+fmt(p.target):"")+" · "+p.conf+"%</span></li>";
+  }).join("");
+  $("#cpd").innerHTML=((AN.patterns[tf]||[]).map(p=>'<p class="pd"><b>'+p.name+" ("+p.status+")</b><br>"+p.why+"<br>"+p.notes.join(" · ")+"</p>").join(""))||'<p class="pd">Belum ada pola tren di '+tf+".</p>";
+}
+
+// [REVISI 1F] panel fundamental (data dari /api/fundamental)
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const wibToday=()=>new Date(Date.now()+7*36e5).toISOString().slice(0,10);
+$("#fundBtn").addEventListener("click",()=>{
+  const c=$("#fund");c.hidden=!c.hidden;$("#fundBtn").classList.toggle("on",!c.hidden);
+  if(!c.hidden){if(!$("#fdate").value)$("#fdate").value=wibToday();$("#roff").checked=!!(CFG&&CFG.fund&&CFG.fund.risk_off);loadFund();c.scrollIntoView({behavior:"smooth",block:"start"})}
+});
+$("#fdate").addEventListener("change",loadFund);
+$("#roff").addEventListener("change",e=>{CFG.fund=CFG.fund||{};CFG.fund.risk_off=e.target.checked;saveCFG();setTimeout(loadFund,700)});
+async function loadFund(){
+  $("#fl").innerHTML="<li><span>Memuat…</span></li>";
+  try{renderFund(await(await fetch("/api/fundamental?date="+($("#fdate").value||""))).json())}
+  catch(e){renderFund({status:"belum_tersedia",msg:"Server tidak merespons"})}
+}
+const vl=e=>(e.vals&&e.vals.length?e.vals:[e]).slice(0,3).map(v=>"<span>"+esc(v.measure||"")+(v.period?" ("+esc(v.period)+")":"")+" Forecast "+(v.forecast==null?"belum tersedia":v.forecast)+" · Previous "+(v.previous==null?"—":v.previous)+" · Actual "+(v.actual==null?"belum rilis":v.actual)+(v.unit?" "+esc(v.unit):"")+"</span>").join("<br>");
+function renderFund(r){
+  if(r.status!=="ok"){$("#fbias").innerHTML='<b class="WAIT">Data belum tersedia</b>';$("#fl").innerHTML="<li><span>"+esc(r.msg||"")+"</span></li>";return}
+  const b=r.bias,c=b.bias==="Bullish"?"BUY":b.bias==="Bearish"?"SELL":"WAIT",n=v=>v==null?"—":v;
+  $("#fbias").innerHTML='<p class="lab">BIAS FUNDAMENTAL HARI INI (UNTUK EMAS)</p><b class="'+c+'">'+b.bias+(b.conf?" · "+b.conf+"%":"")+"</b><span>"+esc(b.note)+"</span>";
+  $("#fl").innerHTML=r.events.length?r.events.map(e=>{const k=e.bias==="Bullish"?"BUY":e.bias==="Bearish"?"SELL":"WAIT";
+    return'<li><b>'+e.wib+'</b><em class="chip '+(e.impact==="high"?"SELL":"WAIT")+'">'+e.impact.toUpperCase()+'</em><div><b class="'+k+'">'+(e.bias==="Bullish"?"▲ ":e.bias==="Bearish"?"▼ ":"◆ ")+e.bias+(e.conf?" "+e.conf+"%":"")+"</b> "+esc(e.title)+"<br>"+vl(e)+"<br><small>"+esc(e.reason)+"</small></div></li>"}).join(""):"<li><span>Tidak ada news berpengaruh pada tanggal ini.</span></li>";
 }
 async function pull(){
   try{
@@ -428,10 +505,10 @@ async function pull(){
 }
 function setTF(v){
   tf=v;first=true;lastT=0;seenT=0;dirty=true;$("#log").innerHTML="";if(CFG){CFG.tf=v;saveCFG()}loadAN();
-  document.querySelectorAll("#tfs button").forEach(b=>b.classList.toggle("on",b.dataset.tf===v));
+  document.querySelectorAll("#tfs button[data-tf]").forEach(b=>b.classList.toggle("on",b.dataset.tf===v));
   pull();
 }
-document.querySelectorAll("#tfs button").forEach(b=>b.addEventListener("click",()=>setTF(b.dataset.tf)));
+document.querySelectorAll("#tfs button[data-tf]").forEach(b=>b.addEventListener("click",()=>setTF(b.dataset.tf)));
 let timer,run=true;
 loadCFG().then(()=>{setTF(CFG.tf||"M5");timer=setInterval(pull,1000);setInterval(loadAN,2000)});
 $("#pause").addEventListener("click",()=>{
